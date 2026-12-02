@@ -260,3 +260,10 @@ python -m evals_lab.context_cli \
 ```
 
 These outcomes reflect only a controlled typed-memory simulator. **No actual LLM tokens, model calls, learned summaries or natural-language retrieval are measured.** Structured summaries are lossless key/value projections, not AI-generated compression. Priority metadata is provided externally, not inferred by the agent. Read [the methodology](docs/CONTEXT-EVICTION.md).
+
+## Future AGI Run Epoch workflow
+
+Validate a run configuration before launch and check candidate evidence before
+human review. The CLI runs offline with synthetic fixtures. See the
+[Run Epoch workflow](docs/FUTURE-AGI-EPOCH.md) for the dashboard handoff and
+reproducible commands.

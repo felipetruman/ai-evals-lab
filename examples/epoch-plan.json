@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "environment_id": "synthetic-refunds",
+  "run_id": "synthetic-run-1",
+  "environment_version": "env-v1",
+  "agent_version": "agent-v1",
+  "source": "github",
+  "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "finished": true,
+  "diagnosed": true,
+  "unsaved_changes": false,
+  "locked_test_cases": ["refund-09", "refund-10", "refund-11", "refund-12"],
+  "failing": [
+    "refund-01", "refund-02", "refund-03", "refund-04",
+    "refund-05", "refund-06", "refund-07", "refund-08",
+    "refund-09", "refund-10", "refund-11", "refund-12"
+  ],
+  "protected": ["identity-verified", "identity-rejected"],
+  "credits": 100,
+  "minutes": 30,
+  "observed_models": ["synthetic-model"],
+  "models": ["synthetic-model"],
+  "locked_files": ["tests/**", "examples/**"],
+  "max_latency_increase_pct": 0,
+  "max_cost_increase_pct": 0,
+  "max_cost_per_conversation_usd": 0.02
+}
