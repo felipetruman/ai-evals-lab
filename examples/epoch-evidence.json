@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "epoch_id": "synthetic-epoch-1",
+  "status": "ready_for_review",
+  "plan_sha256": "439c30886384b801eae68fe5615319b91d1d8484d626102de60c2a9f200dbc22",
+  "environment_id": "synthetic-refunds",
+  "run_id": "synthetic-run-1",
+  "agent_version": "agent-v1",
+  "environment_version": "env-v1",
+  "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "candidate_id": "synthetic-candidate-1",
+  "validation": "full",
+  "held_back_scenarios": 4,
+  "protected_checked": 2,
+  "protected_regressions": 0,
+  "credits_spent": 18,
+  "elapsed_seconds": 220,
+  "checks": {
+    "change_valid": "pass",
+    "target_gain": "pass",
+    "held_back_gain": "pass",
+    "must_pass": "pass",
+    "holds_over_repeats": "pass",
+    "reply_time_and_cost": "pass",
+    "approved_models": "pass"
+  }
+}

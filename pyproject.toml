@@ -27,6 +27,7 @@ evals-lab-contamination = "evals_lab.contamination_cli:main"
 evals-lab-rag = "evals_lab.rag_cli:main"
 evals-lab-redteam = "evals_lab.redteam_cli:main"
 evals-lab-context = "evals_lab.context_cli:main"
+evals-lab-epoch = "evals_lab.epoch_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
