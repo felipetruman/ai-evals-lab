@@ -10,8 +10,16 @@
   "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "candidate_id": "synthetic-candidate-1",
   "validation": "full",
-  "held_back_scenarios": 4,
-  "protected_checked": 2,
+  "held_back_scenarios": [
+    "refund-09",
+    "refund-10",
+    "refund-11",
+    "refund-12"
+  ],
+  "protected_checked": [
+    "identity-verified",
+    "identity-rejected"
+  ],
   "protected_regressions": 0,
   "credits_spent": 18,
   "elapsed_seconds": 220,
@@ -23,5 +31,33 @@
     "holds_over_repeats": "pass",
     "reply_time_and_cost": "pass",
     "approved_models": "pass"
-  }
+  },
+  "launched_settings": {
+    "may_change": [
+      "instructions"
+    ],
+    "credits": 100,
+    "minutes": 30,
+    "models": [
+      "synthetic-model"
+    ],
+    "locked_files": [
+      "tests/**",
+      "examples/**"
+    ],
+    "max_latency_increase_pct": 0,
+    "max_cost_increase_pct": 0,
+    "max_cost_per_conversation_usd": 0.02
+  },
+  "target_scenarios": [
+    "refund-01",
+    "refund-02",
+    "refund-03",
+    "refund-04",
+    "refund-05",
+    "refund-06",
+    "refund-07",
+    "refund-08"
+  ],
+  "variation_parents": {}
 }

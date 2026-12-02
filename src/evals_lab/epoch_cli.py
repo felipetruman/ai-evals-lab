@@ -31,6 +31,11 @@ def main() -> int:
             eligible = report["eligible"]
         serialized = json.dumps(report, ensure_ascii=False, indent=2)
         if args.output:
+            inputs = [args.plan]
+            if args.command == "review":
+                inputs.append(args.evidence)
+            if args.output.exists() and any(args.output.samefile(path) for path in inputs):
+                raise ValueError("--output must use a different file from --plan and --evidence")
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(serialized + "\n", encoding="utf-8")
         print(serialized)

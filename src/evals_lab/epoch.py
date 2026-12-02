@@ -182,6 +182,57 @@ class EpochPlan:
         }
 
 
+def _launch_matches(preflight: dict, raw: object) -> bool:
+    observed = _object(raw, "launched_settings")
+    expected = {**preflight["limits"], "may_change": preflight["may_change"]}
+    if observed.keys() != expected.keys():
+        raise ValueError("launched_settings must include exactly the launch settings in the example")
+    for field, planned in expected.items():
+        actual = observed[field]
+        if isinstance(planned, list):
+            if set(_ids(actual, field)) != set(planned):
+                return False
+        elif _number(actual, field) != planned:
+            return False
+    return True
+
+
+def _scenario_blockers(plan: EpochPlan, preflight: dict, evidence: dict) -> tuple[int, list[str]]:
+    target = set(_ids(evidence.get("target_scenarios"), "target_scenarios"))
+    held_back = set(_ids(evidence.get("held_back_scenarios"), "held_back_scenarios"))
+    protected = set(_ids(evidence.get("protected_checked"), "protected_checked"))
+    variants = {
+        _id(scenario, "variation scenario"): _id(parent, "variation parent")
+        for scenario, parent in _object(evidence.get("variation_parents"), "variation_parents").items()
+    }
+    failures = set(plan.failing)
+    planned_protected = set(plan.protected)
+    locked_test = set(plan.locked_test_cases or ())
+    original_cases = failures | planned_protected | locked_test
+    observed_failures = target | held_back
+    blockers = []
+    if not preflight["variations_required"] and variants:
+        blockers.append("unplanned_variations")
+    if any(
+        parent not in failures or scenario in original_cases or scenario not in observed_failures
+        for scenario, parent in variants.items()
+    ):
+        blockers.append("invalid_variation_parent")
+    target_origins = {variants.get(scenario, scenario) for scenario in target}
+    held_back_origins = {variants.get(scenario, scenario) for scenario in held_back}
+    if target_origins & held_back_origins:
+        blockers.append("target_and_holdout_overlap")
+    if not target or target_origins | held_back_origins != failures:
+        blockers.append("failure_coverage_differs_from_plan")
+    if plan.locked_test_cases is not None and held_back_origins != failures & locked_test:
+        blockers.append("held_back_ids_differ_from_locked_split")
+    if not preflight["variations_required"] and len(held_back) != preflight["initial_held_back_count"]:
+        blockers.append("held_back_count_differs_from_plan")
+    if protected != planned_protected:
+        blockers.append("protected_ids_differ_from_plan")
+    return len(held_back), blockers
+
+
 def review_epoch(plan: EpochPlan, raw: object) -> dict:
     """Evaluate manually normalized evidence from the Epoch review screen."""
     evidence = _object(raw, "evidence")
@@ -207,6 +258,8 @@ def review_epoch(plan: EpochPlan, raw: object) -> dict:
         blockers.append("epoch_not_ready_for_review")
         return {**report, "eligible_for_human_review": False}
 
+    if not _launch_matches(preflight, evidence.get("launched_settings")):
+        blockers.append("launch_settings_differ_from_plan")
     checks = _object(evidence.get("checks"), "checks")
     if set(checks) - set(CHECKS) or any(
         value not in ("pass", "fail", "unknown", "not_run") for value in checks.values()
@@ -215,17 +268,13 @@ def review_epoch(plan: EpochPlan, raw: object) -> dict:
     for check in CHECKS:
         if checks.get(check) != "pass":
             blockers.append(f"check_{check}_not_passed")
-    held_back = _int(evidence.get("held_back_scenarios"), "held_back_scenarios")
+    held_back, scenario_blockers = _scenario_blockers(plan, preflight, evidence)
+    blockers.extend(scenario_blockers)
     validation = evidence.get("validation")
     if validation not in ("full", "limited", "targets_only"):
         raise ValueError("validation must be full, limited or targets_only")
     if held_back < 4 or validation != "full":
         blockers.append("insufficient_held_back_validation")
-    if not preflight["variations_required"] and held_back != preflight["initial_held_back_count"]:
-        blockers.append("held_back_count_differs_from_plan")
-    protected_checked = _int(evidence.get("protected_checked"), "protected_checked")
-    if protected_checked != len(plan.protected):
-        blockers.append("protected_coverage_differs_from_plan")
     if _int(evidence.get("protected_regressions"), "protected_regressions"):
         blockers.append("protected_regressions")
     if _number(evidence.get("credits_spent"), "credits_spent") > plan.credits:

@@ -33,14 +33,18 @@ a plan or result was blocked. Exit 1 means the input could not be processed.
    and choose a maximum cost in USD per conversation. Run the `plan` command.
 3. In **Run Epoch**, apply the exact reviewed settings. Allow **Instructions**
    changes only, keep the specified file locks, and verify the credits and
-   time caps in the launch summary. For an unlocked split the provider chooses
-   the holdout. With three to eleven selected failures the provider generates
+   time caps in the launch summary. Record the actual settings as
+   `launched_settings` in the evidence file. For an unlocked split the
+   provider chooses the holdout. With three to eleven selected failures the provider generates
    variations and may require unsaved edits to be resolved first.
 4. On **Review an epoch**, export and retain the original JSON privately.
    Populate a local copy of `examples/epoch-evidence.json` with values from
    the actual run and candidate, including the `plan_sha256` from step 2.
-   Set `protected_checked` to the number of selected protected scenarios with
-   measured outcomes. Use `unknown` when a provider check lacks telemetry.
+   Record the IDs used as `target_scenarios` and `held_back_scenarios`, and put
+   the IDs of selected protected scenarios with measured outcomes in
+   `protected_checked`. Use `variation_parents` to map each generated scenario
+   used in either split to its original ID. Use `{}` when no variations were
+   used. Use `unknown` when a provider check lacks telemetry.
    Run the `review` command against the original plan and this evidence.
 5. If eligible, inspect the candidate diff, the per-scenario results and any
    custom evaluation regressions in Future AGI. Confirm the correct target
@@ -51,16 +55,19 @@ a plan or result was blocked. Exit 1 means the input could not be processed.
 The Lab requires a finished, diagnosed run, at least three selected failures,
 and protected scenarios. It accepts a candidate for human review only with
 four or more held-back scenarios, all seven provider checks passing, full
-coverage of the selected protected cases, zero regressions on them, and spend
-and elapsed time within the plan. These are Lab review criteria. Future AGI
+coverage of the selected protected cases, zero regressions on them, matching
+launch settings, and spend and elapsed time within the plan. The original
+selected failures must be covered and the same scenario family cannot appear
+in both target and holdout. These are Lab review criteria. Future AGI
 can surface results with limited validation or target-only evidence.
 
 The evidence file uses the Lab's versioned schema. The public REST reference
 did not document Epoch launch or result endpoints when this integration was
 written. The CLI reads manually normalized evidence, so a passing report
-depends on correct transcription and comparable runs. The plan digest detects
-configuration drift and provides no independent attestation of Future AGI's
-results. Provider checks for cost and models depend on measured model calls.
+depends on correct transcription and comparable runs. The plan digest ties
+evidence to the local plan. The comparison against `launched_settings` checks
+for drift in the recorded settings. Provider checks for cost and models depend
+on measured model calls.
 Use supported SDK calls or TraceAI instrumentation where required. Keep raw
 exports, credentials, and real scenario identifiers out of commits.
 

@@ -62,8 +62,9 @@ class EpochTests(unittest.TestCase):
     def test_insufficient_or_mismatched_evidence_blocks_review(self):
         cases = (
             ({"validation": "limited"}, "insufficient_held_back_validation"),
-            ({"held_back_scenarios": 5}, "held_back_count_differs_from_plan"),
-            ({"protected_checked": 1}, "protected_coverage_differs_from_plan"),
+            ({"held_back_scenarios": [*self.evidence["held_back_scenarios"], "other"]},
+             "held_back_count_differs_from_plan"),
+            ({"protected_checked": ["identity-verified"]}, "protected_ids_differ_from_plan"),
             ({"protected_regressions": 1}, "protected_regressions"),
             ({"credits_spent": 101}, "credits_limit_exceeded"),
             ({"elapsed_seconds": 1801}, "time_limit_exceeded"),
@@ -79,6 +80,94 @@ class EpochTests(unittest.TestCase):
                 review = review_epoch(self.plan, {**self.evidence, **update})
                 self.assertFalse(review["eligible_for_human_review"])
                 self.assertIn(blocker, review["blockers"])
+
+    def test_review_compares_settings_recorded_at_launch(self):
+        for field, actual in (
+            ("may_change", ["code"]),
+            ("max_cost_per_conversation_usd", 10),
+            ("max_cost_increase_pct", 25),
+            ("max_latency_increase_pct", 25),
+            ("credits", 200),
+            ("minutes", 60),
+            ("models", ["other"]),
+            ("locked_files", []),
+        ):
+            with self.subTest(field=field):
+                settings = {**self.evidence["launched_settings"], field: actual}
+                report = review_epoch(self.plan, {**self.evidence, "launched_settings": settings})
+                self.assertFalse(report["eligible_for_human_review"])
+                self.assertIn("launch_settings_differ_from_plan", report["blockers"])
+        with self.assertRaises(ValueError):
+            review_epoch(self.plan, {**self.evidence, "launched_settings": {}})
+
+    def test_equal_counts_do_not_substitute_protected_or_locked_cases(self):
+        plan_targets = self.evidence["target_scenarios"]
+        plan_holdout = self.evidence["held_back_scenarios"]
+        report = review_epoch(self.plan, {
+            **self.evidence,
+            "target_scenarios": plan_targets[4:] + plan_holdout,
+            "held_back_scenarios": plan_targets[:4],
+            "protected_checked": ["unrelated-a", "unrelated-b"],
+        })
+        self.assertFalse(report["eligible_for_human_review"])
+        self.assertIn("held_back_ids_differ_from_locked_split", report["blockers"])
+        self.assertIn("protected_ids_differ_from_plan", report["blockers"])
+
+    def test_variations_stay_with_their_original_scenarios(self):
+        plan = EpochPlan.read({
+            **self.raw_plan,
+            "failing": ["train-a", "train-b", "test-a", "test-b", "test-c", "test-d"],
+            "locked_test_cases": ["test-a", "test-b", "test-c", "test-d"],
+        })
+        evidence = {
+            **self.evidence,
+            "plan_sha256": plan.digest,
+            "target_scenarios": ["train-a", "train-b", "train-a-var"],
+            "held_back_scenarios": ["test-a", "test-b", "test-c", "test-d", "test-a-var"],
+            "variation_parents": {"train-a-var": "train-a", "test-a-var": "test-a"},
+        }
+        self.assertTrue(review_epoch(plan, evidence)["eligible_for_human_review"])
+        for locked in (plan.locked_test_cases, None):
+            with self.subTest(locked=locked):
+                varied_plan = EpochPlan.read({
+                    **self.raw_plan, "failing": list(plan.failing),
+                    "locked_test_cases": list(locked) if locked else None,
+                })
+                report = review_epoch(varied_plan, {
+                    **evidence,
+                    "plan_sha256": varied_plan.digest,
+                    "target_scenarios": ["train-a", "train-b", "test-a-var"],
+                    "held_back_scenarios": ["test-a", "test-b", "test-c", "test-d", "train-a-var"],
+                })
+                self.assertFalse(report["eligible_for_human_review"])
+                self.assertIn("target_and_holdout_overlap", report["blockers"])
+
+    def test_cli_keeps_input_files_when_output_aliases_them(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plan = Path(directory) / "plan.json"
+            evidence = Path(directory) / "evidence.json"
+            plan.write_bytes(PLAN_PATH.read_bytes())
+            evidence.write_bytes(EVIDENCE_PATH.read_bytes())
+            link = Path(directory) / "linked.json"
+            link.symlink_to(plan)
+            hardlink = Path(directory) / "hardlinked.json"
+            hardlink.hardlink_to(evidence)
+            command = [sys.executable, "-m", "evals_lab.epoch_cli"]
+            for mode, arguments, output in (
+                ("plan", [], plan),
+                ("plan", [], link),
+                ("review", ["--evidence", str(evidence)], evidence),
+                ("review", ["--evidence", str(evidence)], hardlink),
+            ):
+                with self.subTest(output=output):
+                    result = subprocess.run(
+                        command + [mode, "--plan", str(plan), *arguments, "--output", str(output)],
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn("--output must use a different file", result.stderr)
+                    self.assertEqual(plan.read_bytes(), PLAN_PATH.read_bytes())
+                    self.assertEqual(evidence.read_bytes(), EVIDENCE_PATH.read_bytes())
 
     def test_cli_exit_codes_and_report(self):
         with tempfile.TemporaryDirectory() as directory:
